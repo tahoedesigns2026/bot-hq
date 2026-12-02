@@ -27,7 +27,17 @@ const computerProvider: 'local' | 'orgo' | 'agent37' =
 /** Agent37's persistent volume is mounted at the box's home, never at /root. */
 const agent37Home = process.env.AGENT37_HOME ?? '/home/node';
 
-const configuredMaxBots = Number(process.env.MAX_BOTS ?? 4);
+/**
+ * A positive whole number from the environment, or the fallback when it is missing, unreadable or below 1.
+ * Plain `Number(...)` turns MAX_BOTS=abc into NaN, and every `count >= NaN` comparison is false, so the bot
+ * cap silently disappears; ENGINE_PORT_BASE=abc does the same to an engine's port.
+ */
+export function envInt(raw: string | undefined, fallback: number): number {
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 1 ? Math.trunc(n) : fallback;
+}
+
+const configuredMaxBots = envInt(process.env.MAX_BOTS, 4);
 const hermesHome = process.env.HERMES_HOME_PRIMARY ?? path.join(os.homedir(), '.hermes');
 
 export const env = {
@@ -84,7 +94,7 @@ export const env = {
   macroMcpUrl: process.env.MACRO_MCP_URL ?? '',
   /** The Hermes home that holds the one shared Macro sign-in (its mcp-tokens/ is linked into every bot's home). */
   macroAuthHome: process.env.MACRO_AUTH_HOME ?? new URL('../../data/macro-auth', import.meta.url).pathname,
-  enginePortBase: Number(process.env.ENGINE_PORT_BASE ?? 8650),
+  enginePortBase: envInt(process.env.ENGINE_PORT_BASE, 8650),
   /** URL the Hermes gateways use to reach this server's MCP endpoint. */
   mcpBaseUrl: (process.env.MCP_BASE_URL ?? `http://127.0.0.1:${process.env.PORT ?? 8787}`).replace(/\/+$/, ''),
   /** Firecrawl key for the bots' web_search / web_read tools. Empty = those tools are not offered. */
